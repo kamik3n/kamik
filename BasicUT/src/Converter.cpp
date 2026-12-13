@@ -8,7 +8,7 @@ namespace NConverter
 double Convert(double in, EConversionType ct)
 {
     if (in < 0)
-        throw std::invalid_argument("Input value must be greater than 0");
+        throw std::invalid_argument("Input value must not be negative");
 
     switch (ct)
     {

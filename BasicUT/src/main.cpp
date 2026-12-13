@@ -18,7 +18,6 @@ std::ostream& operator<<(std::ostream& os, NConverter::EConversionType ct)
         default:
             return os << "Unknown conversion type";
     }
-
 }
 
 int main(int argc, char* argv[])
@@ -29,10 +28,12 @@ int main(int argc, char* argv[])
         std::cerr << "Conversion types: 0=MillimeterToMeter, 1=CentimeterToMeter, 2=DecimeterToMeter, 3=MeterToKilometer" << std::endl;
         return 1;
     }
-    
+
     double input_value = 0.0;
     int conversion_type = -1;
-    
+    bool has_input = false;
+    bool has_type = false;
+
     // Parse command line arguments
     for (int i = 1; i < argc; i += 2)
     {
@@ -41,15 +42,24 @@ int main(int argc, char* argv[])
             std::cerr << "Error: Missing value for argument " << argv[i] << std::endl;
             return 1;
         }
-        
+
         std::string arg = argv[i];
         std::string value = argv[i + 1];
-        
+
         if (arg == "--in")
         {
+            if (has_input)
+            {
+                std::cerr << "Error: Duplicate --in argument" << std::endl;
+                return 1;
+            }
             try
             {
-                input_value = std::stod(value);
+                std::size_t parsed = 0;
+                input_value = std::stod(value, &parsed);
+                if (parsed != value.size())
+                    throw std::invalid_argument("Trailing characters");
+                has_input = true;
             }
             catch (const std::exception&)
             {
@@ -59,16 +69,25 @@ int main(int argc, char* argv[])
         }
         else if (arg == "--ct")
         {
+            if (has_type)
+            {
+                std::cerr << "Error: Duplicate --ct argument" << std::endl;
+                return 1;
+            }
             try
             {
-                conversion_type = std::stoi(value);
+                std::size_t parsed = 0;
+                conversion_type = std::stoi(value, &parsed);
+                if (parsed != value.size())
+                    throw std::invalid_argument("Trailing characters");
                 if (conversion_type < 0 || conversion_type > 3)
                 {
                     std::cerr << "Error: Invalid conversion type '" << value << "'. Must be 0, 1, 2, or 3." << std::endl;
                     return 1;
                 }
+                has_type = true;
             }
-            catch (const std::exception& e)
+            catch (const std::exception&)
             {
                 std::cerr << "Error: Invalid conversion type '" << value << "'. Must be a number." << std::endl;
                 return 1;
@@ -80,9 +99,25 @@ int main(int argc, char* argv[])
             return 1;
         }
     }
-    
+
+    if (!has_input || !has_type)
+    {
+        std::cerr << "Error: Both --in and --ct are required" << std::endl;
+        return 1;
+    }
+
     auto ct = static_cast<NConverter::EConversionType>(conversion_type);
-    std::cout << input_value << " " << ct << " equals " << NConverter::Convert(input_value, ct) << std::endl;
+    try
+    {
+        const double result = NConverter::Convert(input_value, ct);
+        std::cout << input_value << " " << ct << " equals "
+                  << result << std::endl;
+    }
+    catch (const std::invalid_argument& error)
+    {
+        std::cerr << "Error: " << error.what() << std::endl;
+        return 1;
+    }
 
     return 0;
 }
